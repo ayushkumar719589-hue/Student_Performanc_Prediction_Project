@@ -1,1 +1,1 @@
-# Student_Performanc_Prediction_Project
+# Student_Performance_Prediction_Project
