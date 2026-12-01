@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Performance ML Simulation Dashboard</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Student Performance Prediction — ML Simulation</h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">
+          600 simulated students (480 train / 120 held-out test) &middot; Ridge Regression, Logistic Regression &amp; 50-Tree Random Forest
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono">Mean Score: 75.23</span>
+        <span class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono">Pass Rate: 87.7%</span>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        <div class="text-xs text-[var(--muted-foreground)]">Ridge Regression R&sup2;</div>
+        <div class="text-2xl font-semibold font-mono mt-1 text-[var(--primary)]">0.7750</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1">RMSE 6.18 &middot; MAE 4.74</div>
+      </div>
+      <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        <div class="text-xs text-[var(--muted-foreground)]">Random Forest R&sup2;</div>
+        <div class="text-2xl font-semibold font-mono mt-1">0.7282</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1">RMSE 6.80 &middot; MAE 5.32</div>
+      </div>
+      <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        <div class="text-xs text-[var(--muted-foreground)]">Logistic Reg. Accuracy</div>
+        <div class="text-2xl font-semibold font-mono mt-1 text-[var(--success)]">95.8%</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1">F1 0.977 &middot; AUC 0.9777</div>
+      </div>
+      <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        <div class="text-xs text-[var(--muted-foreground)]">RF Classifier Accuracy</div>
+        <div class="text-2xl font-semibold font-mono mt-1">93.3%</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1">F1 0.963 &middot; AUC 0.9720</div>
+      </div>
+    </section>
+
+    <!-- Interactive What-If Simulator -->
+    <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">Interactive Student Inference Simulator</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Runs live inference using the exact trained Z-score scaler, Ridge weights, and Logistic Regression coefficients.</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button onclick="applyPreset('balanced')" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)] transition">Balanced High</button>
+          <button onclick="applyPreset('average')" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)] transition">Average</button>
+          <button onclick="applyPreset('sleepdeprived')" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)] transition">Sleep-Deprived</button>
+          <button onclick="applyPreset('atrisk')" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)] transition">At-Risk</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3 text-xs" id="sliders"></div>
+
+        <!-- Live Prediction Output -->
+        <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-4">
+          <div>
+            <div class="text-xs text-[var(--muted-foreground)]">Predicted Final Score (Ridge)</div>
+            <div class="flex items-baseline justify-between mt-1">
+              <span id="predScore" class="text-3xl font-bold font-mono tabular-nums">--</span>
+              <span id="predGrade" class="px-2 py-0.5 rounded text-xs font-semibold">Grade --</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--card)] border border-[var(--border)] mt-2 overflow-hidden">
+              <div id="scoreBar" class="h-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-[var(--border)]">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">Pass Probability (LogReg)</span>
+              <span id="predProb" class="font-mono font-semibold">--</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--card)] border border-[var(--border)] mt-2 overflow-hidden">
+              <div id="probBar" class="h-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+            <p id="predStatus" class="text-xs text-[var(--muted-foreground)] mt-2"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Actual vs Predicted Scatter -->
+      <div class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Actual vs. Predicted Scores (Test Set, n=120)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Toggle between Ridge Regression and Random Forest predictions</p>
+          </div>
+          <select id="scatterModel" onchange="drawScatter()" class="text-xs px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
+            <option value="ridge">Ridge (R&sup2;=0.775)</option>
+            <option value="rf">Random Forest (R&sup2;=0.728)</option>
+          </select>
+        </div>
+        <div class="w-full overflow-x-auto">
+          <canvas id="scatterCanvas" width="520" height="320" class="w-full max-w-full h-auto"></canvas>
+        </div>
+      </div>
+
+      <!-- Feature Importance & Weights -->
+      <div class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Feature Impact &amp; Importance</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Standardized Ridge coefficients vs. Random Forest split importance</p>
+          </div>
+          <select id="featView" onchange="renderFeatures()" class="text-xs px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
+            <option value="ridge">Ridge Weights</option>
+            <option value="rf">RF Importance (%)</option>
+            <option value="logreg">LogReg Weights</option>
+          </select>
+        </div>
+        <div id="featureBars" class="space-y-2.5 pt-1"></div>
+      </div>
+    </section>
+
+    <!-- Confusion Matrix & Grade Distribution -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <h2 class="text-base font-semibold">Confusion Matrix — Pass (&ge;60) vs. Fail (&lt;60)</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Logistic Regression on 120 held-out test students (ROC-AUC 0.9777)</p>
+        <div class="grid grid-cols-3 gap-2 text-xs text-center pt-1">
+          <div></div>
+          <div class="font-medium text-[var(--muted-foreground)]">Pred: Pass</div>
+          <div class="font-medium text-[var(--muted-foreground)]">Pred: Fail</div>
+
+          <div class="font-medium text-[var(--muted-foreground)] flex items-center justify-end pr-2">Actual: Pass</div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-lg font-bold font-mono text-[var(--success)]">106</div>
+            <div class="text-[var(--muted-foreground)]">True Positive</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-lg font-bold font-mono text-[var(--warning)]">1</div>
+            <div class="text-[var(--muted-foreground)]">False Negative</div>
+          </div>
+
+          <div class="font-medium text-[var(--muted-foreground)] flex items-center justify-end pr-2">Actual: Fail</div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-lg font-bold font-mono text-[var(--warning)]">4</div>
+            <div class="text-[var(--muted-foreground)]">False Positive</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-lg font-bold font-mono text-[var(--success)]">9</div>
+            <div class="text-[var(--muted-foreground)]">True Negative</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <h2 class="text-base font-semibold">Simulated Cohort Grade Distribution (n=600)</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Score cutoffs: A (&ge;85), B (70–84.9), C (60–69.9), D/F (&lt;60)</p>
+        <div class="space-y-3 pt-2 text-xs">
+          <div>
+            <div class="flex justify-between mb-1"><span>Grade A (&ge;85)</span><span class="font-mono">142 (23.7%)</span></div>
+            <div class="h-2.5 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full bg-[var(--success)]" style="width: 23.7%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>Grade B (70–84.9)</span><span class="font-mono">274 (45.7%)</span></div>
+            <div class="h-2.5 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full bg-[var(--primary)]" style="width: 45.7%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>Grade C (60–69.9)</span><span class="font-mono">110 (18.3%)</span></div>
+            <div class="h-2.5 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full bg-[var(--warning)]" style="width: 18.3%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>Grade D/F (&lt;60, At-Risk)</span><span class="font-mono">74 (12.3%)</span></div>
+            <div class="h-2.5 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full bg-[var(--error)]" style="width: 12.3%"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const REPORT = {
+      featureNames: ["Study Hours / wk", "Attendance %", "Prior GPA", "Sleep Hours", "Assignments %", "Tutoring Sessions", "Extracurricular Hrs", "Internet Access"],
+      means: [13.956208, 76.774667, 2.689000, 6.822458, 68.969438, 2.081250, 5.605229, 0.856250],
+      stds: [6.677854, 12.878028, 0.641706, 1.045784, 15.738309, 1.561137, 3.106660, 0.350836],
+      ridge: { intercept: 75.030688, weights: [7.690920, 3.914842, 4.494371, 3.708716, 3.771739, 2.306671, -0.604065, 0.871701] },
+      logReg: { intercept: 3.900834, weights: [1.877243, 0.787121, 0.873531, 1.259032, 0.842665, 0.653902, -0.222820, 0.251338] },
+      rfImp: [0.375872, 0.118639, 0.126480, 0.162830, 0.150571, 0.028301, 0.034817, 0.002491],
+      testPoints: [
+        {a:65.24,r:67.92,f:73.54},{a:59.31,r:64.48,f:63.85},{a:91.17,r:82.56,f:85.71},{a:60.98,r:53.84,f:59.78},
+        {a:73.05,r:70.86,f:74.22},{a:63.70,r:67.48,f:71.63},{a:67.49,r:72.29,f:70.64},{a:66.57,r:74.54,f:75.22},
+        {a:80.36,r:90.18,f:85.34},{a:73.55,r:70.77,f:78.88},{a:53.48,r:69.50,f:63.10},{a:83.10,r:74.23,f:78.26},
+        {a:100.00,r:102.95,f:91.16},{a:82.89,r:92.28,f:89.95},{a:98.45,r:94.08,f:90.33},{a:79.60,r:78.56,f:79.47},
+        {a:72.56,r:66.86,f:72.16},{a:75.46,r:75.31,f:72.95},{a:74.86,r:75.02,f:80.91},{a:71.08,r:70.89,f:70.36},
+        {a:83.53,r:81.70,f:84.67},{a:62.94,r:84.47,f:75.70},{a:87.10,r:87.06,f:87.79},{a:79.03,r:73.67,f:72.05},
+        {a:65.26,r:69.05,f:71.27},{a:58.50,r:58.08,f:54.17},{a:91.99,r:83.41,f:82.64},{a:85.83,r:80.62,f:82.10},
+        {a:50.43,r:55.64,f:65.62},{a:85.01,r:78.54,f:80.33},{a:75.89,r:70.08,f:74.77},{a:78.09,r:77.60,f:69.18},
+        {a:76.93,r:77.76,f:78.85},{a:94.66,r:95.93,f:93.87},{a:93.74,r:96.22,f:87.15},{a:76.92,r:80.81,f:73.81},
+        {a:48.14,r:47.44,f:54.89},{a:87.94,r:99.46,f:86.63},{a:38.74,r:54.64,f:59.94},{a:62.44,r:70.88,f:73.94},
+        {a:79.67,r:77.84,f:79.31},{a:84.42,r:74.67,f:76.82},{a:65.39,r:69.53,f:66.22},{a:64.40,r:69.23,f:69.94},
+        {a:77.93,r:80.16,f:79.29},{a:73.67,r:72.75,f:81.11},{a:63.68,r:65.89,f:72.04},{a:74.54,r:73.46,f:72.59},
+        {a:70.64,r:63.51,f:70.21},{a:84.86,r:83.84,f:81.99},{a:72.53,r:77.83,f:76.30},{a:86.25,r:81.22,f:78.60},
+        {a:75.30,r:72.46,f:75.54},{a:95.39,r:90.75,f:90.07},{a:71.69,r:67.39,f:69.76},{a:84.73,r:80.38,f:77.48},
+        {a:49.18,r:53.27,f:63.38},{a:64.06,r:61.74,f:68.59},{a:77.14,r:68.19,f:67.88},{a:70.05,r:71.68,f:74.01},
+        {a:79.94,r:79.71,f:75.03},{a:79.19,r:72.75,f:72.13},{a:87.89,r:85.98,f:87.20},{a:50.46,r:62.63,f:55.25},
+        {a:71.95,r:73.75,f:74.08},{a:88.38,r:82.31,f:81.71},{a:88.01,r:82.83,f:82.11},{a:74.72,r:71.97,f:74.66},
+        {a:84.39,r:82.75,f:84.38},{a:73.11,r:86.12,f:73.97},{a:84.45,r:90.21,f:86.92},{a:80.72,r:74.18,f:73.73},
+        {a:74.82,r:68.19,f:70.78},{a:64.03,r:63.60,f:63.34},{a:69.57,r:72.05,f:76.20},{a:61.02,r:64.07,f:67.13},
+        {a:82.48,r:81.76,f:81.08},{a:96.61,r:90.56,f:87.76},{a:97.65,r:92.09,f:79.84},{a:56.35,r:55.91,f:64.48},
+        {a:70.32,r:68.85,f:70.01},{a:98.98,r:91.80,f:85.20},{a:100.00,r:108.62,f:90.28},{a:65.63,r:62.30,f:66.58},
+        {a:72.66,r:79.85,f:76.54},{a:72.39,r:80.89,f:74.71},{a:81.10,r:80.24,f:70.16},{a:79.82,r:81.86,f:75.44},
+        {a:73.77,r:73.20,f:78.63},{a:86.55,r:83.14,f:80.81},{a:34.51,r:43.54,f:47.57},{a:78.35,r:68.46,f:75.26},
+        {a:73.29,r:74.19,f:68.73},{a:78.55,r:75.69,f:78.32},{a:75.68,r:75.44,f:75.23},{a:48.56,r:51.34,f:62.30},
+        {a:58.14,r:62.53,f:65.51},{a:83.66,r:81.89,f:80.30},{a:88.00,r:88.68,f:85.62},{a:63.99,r:69.31,f:64.86},
+        {a:80.79,r:76.16,f:75.66},{a:84.82,r:87.42,f:82.16},{a:72.77,r:83.62,f:69.25},{a:75.50,r:75.67,f:74.63},
+        {a:71.77,r:68.10,f:72.63},{a:100.00,r:102.40,f:90.87},{a:90.22,r:83.41,f:85.07},{a:81.71,r:75.01,f:71.68},
+        {a:77.90,r:83.00,f:79.32},{a:65.19,r:65.82,f:70.10},{a:93.23,r:89.70,f:82.23},{a:89.29,r:89.90,f:88.46},
+        {a:81.56,r:83.33,f:81.58},{a:71.38,r:75.43,f:76.51},{a:89.32,r:75.63,f:73.80},{a:59.91,r:66.76,f:63.33},
+        {a:89.15,r:87.64,f:83.48},{a:88.79,r:84.08,f:80.60},{a:74.06,r:90.44,f:85.52},{a:94.91,r:84.94,f:85.35}
+      ]
+    };
+
+    const CONTROLS = [
+      { key: "study", label: "Study Hours / week", min: 1, max: 35, step: 0.5, val: 14, unit: "h" },
+      { key: "att", label: "Attendance Rate", min: 40, max: 100, step: 1, val: 82, unit: "%" },
+      { key: "gpa", label: "Prior GPA", min: 1.0, max: 4.0, step: 0.05, val: 2.85, unit: "" },
+      { key: "sleep", label: "Sleep Hours / night", min: 4.0, max: 9.5, step: 0.1, val: 7.2, unit: "h" },
+      { key: "assign", label: "Assignments Completed", min: 20, max: 100, step: 1, val: 78, unit: "%" },
+      { key: "tutor", label: "Tutoring Sessions", min: 0, max: 8, step: 1, val: 2, unit: "" },
+      { key: "extra", label: "Extracurricular Hours", min: 0, max: 15, step: 0.5, val: 5, unit: "h" },
+      { key: "net", label: "Home Internet Access", min: 0, max: 1, step: 1, val: 1, unit: "" }
+    ];
+
+    const PRESETS = {
+      balanced: [24, 96, 3.75, 7.8, 95, 3, 4, 1],
+      average: [14, 82, 2.85, 7.2, 78, 2, 5, 1],
+      sleepdeprived: [20, 88, 3.10, 4.5, 82, 1, 12, 1],
+      atrisk: [5, 55, 1.80, 5.5, 45, 0, 2, 0]
+    };
+
+    function initSliders() {
+      const container = document.getElementById("sliders");
+      container.innerHTML = CONTROLS.map((c, idx) => `
+        <label class="block space-y-1">
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">${c.label}</span>
+            <span id="val_${idx}" class="font-mono font-medium tabular-nums">${c.key === "net" ? (c.val ? "Yes" : "No") : c.val + c.unit}</span>
+          </div>
+          <input id="inp_${idx}" type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.val}"
+            oninput="updateSim()" class="w-full accent-[var(--primary)] cursor-pointer" />
+        </label>
+      `).join("");
+      updateSim();
+    }
+
+    function applyPreset(name) {
+      const vals = PRESETS[name];
+      vals.forEach((v, i) => { document.getElementById("inp_" + i).value = v; });
+      updateSim();
+    }
+
+    function updateSim() {
+      const x = CONTROLS.map((c, i) => {
+        const v = parseFloat(document.getElementById("inp_" + i).value);
+        document.getElementById("val_" + i).textContent = c.key === "net" ? (v >= 0.5 ? "Yes" : "No") : v + c.unit;
+        return v;
+      });
+      const z = x.map((v, i) => (v - REPORT.means[i]) / REPORT.stds[i]);
+
+      let score = REPORT.ridge.intercept;
+      let logit = REPORT.logReg.intercept;
+      for (let i = 0; i < z.length; i++) {
+        score += REPORT.ridge.weights[i] * z[i];
+        logit += REPORT.logReg.weights[i] * z[i];
+      }
+      score = Math.max(0, Math.min(100, score));
+      const prob = 1 / (1 + Math.exp(-logit));
+
+      const scoreEl = document.getElementById("predScore");
+      const gradeEl = document.getElementById("predGrade");
+      const scoreBar = document.getElementById("scoreBar");
+      const probEl = document.getElementById("predProb");
+      const probBar = document.getElementById("probBar");
+      const statusEl = document.getElementById("predStatus");
+
+      scoreEl.textContent = score.toFixed(1) + " / 100";
+      scoreBar.style.width = score.toFixed(1) + "%";
+
+      let grade = "D/F", colorVar = "var(--error)";
+      if (score >= 85) { grade = "A"; colorVar = "var(--success)"; }
+      else if (score >= 70) { grade = "B"; colorVar = "var(--primary)"; }
+      else if (score >= 60) { grade = "C"; colorVar = "var(--warning)"; }
+
+      gradeEl.textContent = "Grade " + grade;
+      gradeEl.style.color = colorVar;
+      scoreBar.style.backgroundColor = colorVar;
+
+      const pct = (prob * 100).toFixed(1) + "%";
+      probEl.textContent = pct;
+      probBar.style.width = pct;
+      probBar.style.backgroundColor = prob >= 0.6 ? "var(--success)" : prob >= 0.4 ? "var(--warning)" : "var(--error)";
+      statusEl.textContent = prob >= 0.5
+        ? "Predicted Outcome: PASS (above 60-point threshold)"
+        : "Predicted Outcome: AT-RISK (intervention recommended)";
+    }
+
+    function renderFeatures() {
+      const mode = document.getElementById("featView").value;
+      const items = REPORT.featureNames.map((name, i) => {
+        const val = mode === "ridge" ? REPORT.ridge.weights[i]
+                  : mode === "logreg" ? REPORT.logReg.weights[i]
+                  : REPORT.rfImp[i] * 100;
+        return { name, val };
+      }).sort((a, b) => Math.abs(b.val) - Math.abs(a.val));
+
+      const maxAbs = Math.max(...items.map(d => Math.abs(d.val)), 1);
+      document.getElementById("featureBars").innerHTML = items.map(d => {
+        const pct = (Math.abs(d.val) / maxAbs) * 100;
+        const barColor = d.val >= 0 ? "var(--primary)" : "var(--error)";
+        const formatted = mode === "rf" ? d.val.toFixed(1) + "%" : (d.val >= 0 ? "+" : "") + d.val.toFixed(2);
+        return `
+          <div class="text-xs">
+            <div class="flex justify-between mb-1">
+              <span>${d.name}</span>
+              <span class="font-mono tabular-nums">${formatted}</span>
+            </div>
+            <div class="h-2 rounded-full bg-[var(--background)] overflow-hidden">
+              <div class="h-full rounded-full" style="width: ${pct.toFixed(1)}%; background-color: ${barColor}"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function drawScatter() {
+      const canvas = document.getElementById("scatterCanvas");
+      const ctx = canvas.getContext("2d");
+      const styles = getComputedStyle(document.documentElement);
+      const fg = styles.getPropertyValue("--foreground").trim() || "#e5e7eb";
+      const muted = styles.getPropertyValue("--muted-foreground").trim() || "#9ca3af";
+      const border = styles.getPropertyValue("--border").trim() || "#374151";
+      const primary = styles.getPropertyValue("--primary").trim() || "#3b82f6";
+      const success = styles.getPropertyValue("--success").trim() || "#22c55e";
+      const error = styles.getPropertyValue("--error").trim() || "#ef4444";
+
+      const model = document.getElementById("scatterModel").value;
+      const w = canvas.width, h = canvas.height;
+      const pad = { l: 44, r: 16, t: 16, b: 36 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const toX = v => pad.l + ((v - 30) / 75) * plotW;
+      const toY = v => pad.t + plotH - ((v - 30) / 75) * plotH;
+
+      // Grid & axes
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1;
+      ctx.fillStyle = muted;
+      ctx.font = "12px sans-serif";
+      for (let tick = 40; tick <= 100; tick += 20) {
+        const x = toX(tick), y = toY(tick);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+        ctx.fillText(tick, pad.l - 28, y + 4);
+        ctx.fillText(tick, x - 8, h - pad.b + 16);
+      }
+
+      // Ideal y = x diagonal
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = muted;
+      ctx.beginPath();
+      ctx.moveTo(toX(32), toY(32));
+      ctx.lineTo(toX(100), toY(100));
+      ctx.stroke();
+      ctx.restore();
+
+      // Points
+      REPORT.testPoints.forEach(pt => {
+        const pred = Math.max(30, Math.min(100, model === "ridge" ? pt.r : pt.f));
+        ctx.beginPath();
+        ctx.arc(toX(pt.a), toY(pred), 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = pt.a >= 60 ? primary : error;
+        ctx.globalAlpha = 0.8;
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Labels
+      ctx.fillStyle = fg;
+      ctx.fillText("Actual Score", pad.l + plotW / 2 - 36, h - 4);
+      ctx.save();
+      ctx.translate(14, pad.t + plotH / 2 + 40);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText("Predicted Score", 0, 0);
+      ctx.restore();
+    }
+
+    window.addEventListener("themechange", drawScatter);
+    initSliders();
+    renderFeatures();
+    drawScatter();
+  </script>
+</body>
+</html>
